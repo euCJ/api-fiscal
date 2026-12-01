@@ -210,11 +210,85 @@ p{margin:0}
 .barras-fim.baixa rect{transform:scaleY(0)}
 .rodape{padding-block:18px 26px;font:400 12.5px var(--f-cod);color:var(--cinza)}
 
+/* Splash: a chave se decodifica, o marca-texto grifa a marca e uma faixa amarela abre a página */
+html.com-splash{overflow:hidden}
+.splash{position:fixed;inset:0;z-index:100;cursor:pointer;animation:spFalha .3s 6.5s forwards}
+@keyframes spFalha{to{opacity:0;visibility:hidden}}
+.sp-fundo{position:absolute;inset:0;background:var(--branco);display:grid;place-items:center;padding-inline:max(16px,4vw)}
+.sp-miolo{display:grid;gap:clamp(14px,2vw,24px);justify-items:start;max-width:100%}
+.sp-marca{font:800 clamp(56px,12vw,200px)/.9 var(--f-titulo);letter-spacing:-.05em}
+.sp-marca .mt{transition-duration:.7s}
+.sp-chave{font:400 clamp(11px,1.6vw,22px)/1.2 var(--f-cod);letter-spacing:.02em;color:var(--cinza);white-space:nowrap;max-width:100%;overflow:hidden}
+.sp-chave b{font-weight:400;color:var(--tinta)}
+.sp-rot{font:400 12px var(--f-cod);letter-spacing:.1em;text-transform:uppercase;color:var(--cinza)}
+.sp-faixa{position:absolute;inset:0;background:var(--amarelo);transform:scaleX(0);transform-origin:left}
+.splash.cobre .sp-faixa{animation:spCobre .5s cubic-bezier(.77,0,.175,1) forwards}
+@keyframes spCobre{to{transform:scaleX(1)}}
+.splash.abre .sp-fundo{visibility:hidden}
+.splash.abre .sp-faixa{transform:scaleX(1);transform-origin:right;animation:spAbre .55s cubic-bezier(.77,0,.175,1) forwards}
+@keyframes spAbre{to{transform:scaleX(0)}}
+
 @media (prefers-reduced-motion: reduce){
+  .splash{display:none}
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
 </style>
+
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="sp-fundo">
+    <div class="sp-miolo">
+      <span class="sp-rot">chave de acesso</span>
+      <div class="sp-chave" id="spChave">00000000000000000000000000000000000000000000</div>
+      <div class="sp-marca">API <span class="mt" id="spMt">Fiscal</span></div>
+    </div>
+  </div>
+  <div class="sp-faixa"></div>
+</div>
+<script>
+(() => {
+  const sp = document.getElementById('splash');
+  let visto = false;
+  try { visto = sessionStorage.getItem('apf-splash-b') === '1'; } catch (e) {}
+  if (visto || matchMedia('(prefers-reduced-motion: reduce)').matches) { sp.remove(); window.__splash = Promise.resolve(); return; }
+  try { sessionStorage.setItem('apf-splash-b', '1'); } catch (e) {}
+  document.documentElement.classList.add('com-splash');
+  const ALVO = '14261112345678000190650020000182041739150269';
+  const el = document.getElementById('spChave');
+  const grupos = s => s.replace(/(\d{4})(?=\d)/g, '$1 ');
+  let t0 = 0, rodando = true;
+  function quadroB(t) {
+    if (!rodando) return;
+    if (!t0) t0 = t;
+    const d = t - t0;
+    let s = '', fixos = 0;
+    for (let i = 0; i < ALVO.length; i++) {
+      if (d > 250 + i * 22) { s += ALVO[i]; fixos++; } else s += Math.floor(Math.random() * 10);
+    }
+    const g = grupos(s), corte = fixos + Math.floor(fixos / 4);
+    el.innerHTML = '<b>' + g.slice(0, corte) + '</b>' + g.slice(corte);
+    if (fixos < ALVO.length) requestAnimationFrame(quadroB);
+  }
+  window.__splash = new Promise(res => {
+    let feito = false, t = null, tMt = null;
+    const sai = () => {
+      if (feito) return; feito = true; clearTimeout(t); clearTimeout(tMt); rodando = false;
+      sp.classList.add('cobre');
+      setTimeout(() => { sp.classList.remove('cobre'); sp.classList.add('abre'); document.documentElement.classList.remove('com-splash'); res(); }, 520);
+      setTimeout(() => sp.remove(), 1150);
+    };
+    sp.addEventListener('click', sai);
+    // começa só com as fontes prontas
+    const fontes = document.fonts ? document.fonts.ready : Promise.resolve();
+    Promise.race([fontes, new Promise(r => setTimeout(r, 1800))]).then(() => requestAnimationFrame(t1 => {
+      if (feito) return;
+      requestAnimationFrame(quadroB);
+      tMt = setTimeout(() => document.getElementById('spMt').classList.add('on'), 1250);
+      t = setTimeout(sai, 2300);
+    }));
+  });
+})();
+</script>
 
 <header class="cab faixa">
   <div class="dentro">
@@ -500,6 +574,7 @@ p{margin:0}
       jsonPronto = true; tentaChave(); return;
     }
     heroi.classList.add('antes');
+    await (window.__splash || Promise.resolve());
     await espera(60);
     document.getElementById('h1').classList.remove('sobe');
     await espera(380);
