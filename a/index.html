@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>API Fiscal · versão A</title>
+<meta name="description" content="API REST para emitir NF-e, NFC-e e NFS-e Nacional com validação antes da SEFAZ.">
+<style>html{-webkit-text-size-adjust:100%}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@600;800;900&family=Schibsted+Grotesk:wght@500;600;700;800&family=Public+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a página é um formulário contínuo sobre a mesa: furos de tracionamento nas laterais, picote entre as seções, zebrado verde só onde há tabela ou impressão. */
+:root{
+  color-scheme:light;
+  --mesa:#25262a;        /* a mesa atrás do papel */
+  --papel:#f2f4ee;       /* formulário contínuo, branco frio */
+  --zebra:#dde9d6;       /* faixa verde do formulário */
+  --fita:#17181c;        /* tinta da fita da impressora */
+  --fita-2:#53575f;
+  --carbono:#3a2ed0;     /* cópia em papel carbono: o acento */
+  --carbono-2:#cfcaf6;
+  --picote:#b9c0b2;
+  --caneta:#c2321f;      /* caneta vermelha: só para rejeição */
+  --f-titulo:"Schibsted Grotesk","Helvetica Neue",Arial,sans-serif;
+  --f-texto:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-cod:"Martian Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --f-matriz:"Doto","Martian Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --furo:30px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--papel);color:var(--fita);font:16px/1.6 var(--f-texto)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--papel)}
+::selection{background:var(--carbono);color:var(--papel)}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--carbono);outline-offset:3px;border-radius:4px}
+h1,h2,h3{font-family:var(--f-titulo);margin:0;text-wrap:balance;letter-spacing:-.025em}
+p{margin:0}
+
+/* Formulário contínuo */
+.form{position:relative;width:100%;min-height:100vh;margin:0;background:var(--papel);
+  padding-left:calc(var(--furo) + max(clamp(12px,3vw,48px),env(safe-area-inset-left,0px)));
+  padding-right:calc(var(--furo) + max(clamp(12px,3vw,48px),env(safe-area-inset-right,0px)))}
+.form > *{max-width:1480px;margin-inline:auto}
+.form::before{left:env(safe-area-inset-left,0px)}
+.form::after{right:env(safe-area-inset-right,0px)}
+.form::before,.form::after{content:"";position:absolute;top:0;bottom:0;width:var(--furo);pointer-events:none;
+  background-image:radial-gradient(circle at 50% 50%,var(--mesa) 0 6px,transparent 6.6px);background-size:var(--furo) 36px;background-position:center 18px}
+.form::before{left:0;border-right:1.5px dashed var(--picote)}
+.form::after{right:0;border-left:1.5px dashed var(--picote)}
+.picote{border:0;border-top:1.5px dashed var(--picote);margin:0}
+
+/* Cabeçalho */
+.cab{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--papel) 92%,transparent);backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1.5px dashed var(--picote)}
+.marca{display:flex;align-items:center;gap:10px;text-decoration:none}
+.marca svg{width:30px;height:30px}
+.marca b{font:700 17px/1 var(--f-titulo);letter-spacing:-.02em;display:block}
+.marca small{font:500 9.5px/1 var(--f-cod);letter-spacing:.12em;color:var(--fita-2);display:block;margin-top:4px}
+.nav{display:flex;gap:22px;font-size:14px}
+.nav a{text-decoration:none;color:var(--fita-2)}
+@media (hover:hover){.nav a:hover{color:var(--fita)}}
+@media (max-width:900px){.nav{display:none}}
+
+/* Botões */
+.btn{display:inline-flex;align-items:center;gap:9px;border-radius:10px;padding:13px 18px;font:600 15px/1 var(--f-texto);text-decoration:none;cursor:pointer;border:1.5px solid var(--fita);transition:transform .2s var(--ease),background .2s}
+.btn svg{width:17px;height:17px}
+.btn-1{background:var(--fita);color:var(--papel)}
+.btn-2{background:transparent;color:var(--fita)}
+.btn:active{transform:scale(.97)}
+@media (hover:hover){.btn-1:hover{background:var(--carbono);border-color:var(--carbono)}.btn-2:hover{background:var(--zebra)}}
+.cab .btn{padding:10px 14px;font-size:14px}
+
+/* Herói */
+.heroi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(28px,4vw,64px);align-items:center;padding-block:clamp(36px,6vw,84px) clamp(40px,6vw,80px)}
+@media (max-width:980px){.heroi{grid-template-columns:minmax(0,1fr)}}
+.olho{font:500 12px/1.3 var(--f-cod);letter-spacing:.1em;text-transform:uppercase;color:var(--carbono)}
+.heroi h1{font-size:clamp(40px,5.4vw,92px);line-height:.98;font-weight:800;margin-top:18px}
+.heroi h1 em{font-style:normal;color:var(--carbono)}
+.nw{white-space:nowrap}
+.saida{height:auto}
+.bobina{position:relative}
+.heroi .sub{font-size:clamp(17px,1.5vw,19px);color:var(--fita-2);max-width:52ch;margin-top:22px}
+.acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.curl{margin-top:22px;display:flex;align-items:stretch;border:1.5px solid var(--fita);border-radius:10px;overflow:hidden;max-width:560px;background:var(--papel)}
+.curl code{flex:1;min-width:0;padding:11px 14px;font:400 12.5px/1.5 var(--f-cod);white-space:nowrap;overflow-x:auto}
+.curl code b{color:var(--carbono);font-weight:500}
+.curl button{border:0;border-left:1.5px solid var(--fita);background:var(--zebra);font:500 12px var(--f-cod);padding:0 14px;cursor:pointer;color:var(--fita)}
+.nota-pe{margin-top:16px;font-size:13.5px;color:var(--fita-2);display:flex;gap:8px;align-items:center}
+.nota-pe i{width:8px;height:8px;border-radius:50%;background:var(--carbono);flex:none;box-shadow:0 0 0 4px var(--carbono-2)}
+
+/* Impressora */
+.impressora{position:relative;display:grid;gap:0;min-width:0}
+.req{background:var(--fita);color:#e6e7e2;border-radius:14px 14px 0 0;padding:14px 16px 16px;font:400 12.5px/1.65 var(--f-cod);min-height:212px;position:relative;overflow:hidden}
+.req .bar{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#9a9ea6;margin-bottom:8px}
+.req .bar b{color:#b9b3ff;font-weight:500}
+.req pre{margin:0;white-space:pre;overflow-x:auto;font:inherit;min-height:150px}
+.req .k{color:#b9b3ff}.req .s{color:#d9e8cf}.req .n{color:#ffd9a8}
+.cursor{display:inline-block;width:.6em;height:1.1em;background:#b9b3ff;vertical-align:-2px;animation:pisca 1s steps(1) infinite}
+@keyframes pisca{50%{opacity:0}}
+.boca{height:20px;background:#0d0e10;position:relative;border-radius:0 0 4px 4px}
+.boca::after{content:"";position:absolute;left:8%;right:8%;top:8px;height:4px;border-radius:2px;background:#000;box-shadow:0 1px 0 #2c2d31}
+.saida{position:relative;height:360px;overflow:hidden;margin-inline:7%;margin-top:-8px}
+.bobina{position:absolute;left:0;right:0;top:0;background:#fbfcf8;padding:18px 34px 26px;
+  background-image:radial-gradient(circle at 12px 50%,var(--papel) 0 4.5px,#c9cec3 4.6px 5.4px,transparent 5.6px),radial-gradient(circle at calc(100% - 12px) 50%,var(--papel) 0 4.5px,#c9cec3 4.6px 5.4px,transparent 5.6px),repeating-linear-gradient(180deg,var(--zebra) 0 46px,#fbfcf8 46px 92px);
+  background-size:100% 24px,100% 24px,100% 100%;box-shadow:0 18px 30px -18px rgba(0,0,0,.35);transform:translateY(-100%);transition:transform .5s var(--ease)}
+.bobina .ln{font:600 15px/23px var(--f-matriz);letter-spacing:.02em;white-space:pre;color:#22232a;clip-path:inset(0 100% 0 0);overflow:hidden}
+.bobina .ln.t{font-weight:900;font-size:16px;color:var(--fita)}
+.bobina .ln.ok{color:var(--carbono)}
+.bobina .ln.vazia{height:12px}
+.bobina .ln.on{clip-path:inset(0 0 0 0);transition:clip-path .42s steps(26)}
+.carimbo{position:absolute;right:30px;bottom:34px;border:3px solid var(--carbono);color:var(--carbono);border-radius:8px;padding:6px 12px 7px;text-align:center;
+  transform:rotate(-7deg) scale(1.6);opacity:0;mix-blend-mode:multiply;pointer-events:none}
+.carimbo b{display:block;font:900 22px/1 var(--f-matriz);letter-spacing:.06em}
+.carimbo small{display:block;font:500 9.5px/1.4 var(--f-cod);margin-top:3px}
+.carimbo.on{opacity:.9;transform:rotate(-7deg) scale(1);transition:transform .32s cubic-bezier(.3,1.6,.5,1),opacity .12s}
+.resp{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font:400 12.5px/1.5 var(--f-cod);color:var(--fita-2);min-height:22px;opacity:0;transition:opacity .4s}
+.resp.on{opacity:1}
+.resp b{color:var(--papel);background:var(--carbono);padding:3px 8px;border-radius:6px;font-weight:500}
+.ilustra{font-size:12px;color:var(--fita-2);margin-top:6px}
+
+/* Faixa de prova */
+.prova{padding-block:clamp(40px,6vw,72px)}
+.prova-cab{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:end;margin-bottom:22px}
+.prova-cab h2{font-size:clamp(24px,2.6vw,32px);font-weight:700;max-width:24ch}
+.erps{display:flex;flex-wrap:wrap;gap:8px}
+.erps span{font:600 13px/1 var(--f-titulo);padding:9px 12px;border:1.5px solid var(--fita);border-radius:8px;background:var(--papel)}
+.tabela-prova{border-top:1.5px solid var(--fita);border-bottom:1.5px solid var(--fita)}
+.linha{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 4px}
+.linha:nth-child(odd){background:var(--zebra)}
+.linha b{font:900 clamp(34px,5vw,64px)/1 var(--f-matriz);letter-spacing:.01em}
+.linha span{font:500 12px/1.4 var(--f-cod);letter-spacing:.08em;text-transform:uppercase;text-align:right;color:var(--fita-2);max-width:30ch}
+
+/* Roleta */
+.ling{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,4vw,56px);align-items:center;padding-block:clamp(48px,7vw,96px)}
+@media (max-width:980px){.ling{grid-template-columns:minmax(0,1fr)}}
+.ling h2{font-size:clamp(28px,3.6vw,46px);line-height:1.04;font-weight:800;margin-top:14px}
+.ling .sub{color:var(--fita-2);max-width:54ch;margin-top:14px}
+.roleta{margin-top:28px;display:flex;gap:12px;align-items:center;justify-content:center;overflow:hidden;padding:14px 2px;
+  mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.tecla{flex:none;width:76px;height:76px;border-radius:14px;border:1.5px solid var(--fita);background:var(--papel);color:var(--fita);
+  box-shadow:inset 0 -5px 0 var(--zebra);display:grid;place-items:center;cursor:pointer;font:900 19px/1 var(--f-matriz);
+  transition:transform .55s var(--ease),background .35s,color .35s,opacity .35s;opacity:.55;transform:scale(.88)}
+.tecla.meio{background:var(--carbono);border-color:var(--carbono);color:var(--papel);opacity:1;transform:scale(1.1);box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
+@media (hover:hover){.tecla:not(.meio):hover{opacity:.9}}
+.conectado{margin-top:14px;border:1.5px solid var(--fita);border-radius:12px;overflow:hidden;background:#fbfcf8}
+.conectado .topo{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1.5px dashed var(--picote);font:600 14px var(--f-titulo)}
+.conectado .topo i{width:20px;height:20px;border-radius:50%;background:var(--carbono);display:grid;place-items:center;flex:none}
+.conectado .topo i svg{width:12px;height:12px}
+.conectado .topo small{margin-left:auto;font:500 11.5px var(--f-cod);color:var(--fita-2)}
+.conectado pre{margin:0;padding:12px 14px;font:400 12.5px/24px var(--f-cod);overflow-x:auto;min-height:132px;
+  background:repeating-linear-gradient(180deg,var(--zebra) 0 24px,#fbfcf8 24px 48px);background-position:0 12px;transition:opacity .2s}
+.aviso{font-size:12.5px;color:var(--fita-2);margin-top:10px}
+.mapa{position:relative;min-width:0}
+.mapa canvas{width:100%;height:auto;display:block;aspect-ratio:1/1;max-width:520px;margin-inline:auto}
+.mapa .rotulo-rr{position:absolute;font:500 11.5px/1.35 var(--f-cod);background:var(--fita);color:var(--papel);padding:6px 9px;border-radius:7px;white-space:nowrap;transform:translate(14px,-50%)}
+.mapa .rotulo-rr::before{content:"";position:absolute;left:-6px;top:50%;width:6px;height:1.5px;background:var(--fita)}
+.mapa .rotulo-rr.esq{transform:translate(calc(-100% - 14px),-50%)}
+.mapa .rotulo-rr.esq::before{left:auto;right:-6px}
+@media (max-width:620px){.mapa .rotulo-rr{white-space:normal;width:150px}}
+.mapa .leg{text-align:center;font-size:13px;color:var(--fita-2);margin-top:8px}
+
+/* Erro antes da SEFAZ */
+.erro{padding-block:clamp(48px,7vw,96px)}
+.erro h2{font-size:clamp(28px,3.6vw,46px);line-height:1.04;font-weight:800;max-width:20ch;margin-top:14px}
+.erro .sub{color:var(--fita-2);max-width:60ch;margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.chip{border:1.5px solid var(--fita);background:var(--papel);border-radius:999px;padding:9px 14px;font:500 14px var(--f-texto);cursor:pointer;color:var(--fita)}
+.chip[aria-pressed="true"]{background:var(--fita);color:var(--papel)}
+.duelo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:20px}
+@media (max-width:820px){.duelo{grid-template-columns:minmax(0,1fr)}}
+.lado{border:1.5px solid var(--fita);border-radius:14px;overflow:hidden;background:#fbfcf8;display:grid;grid-template-rows:auto 1fr auto;min-width:0}
+.lado header{display:flex;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1.5px dashed var(--picote);font:600 14px var(--f-titulo)}
+.lado header small{font:500 11.5px var(--f-cod);color:var(--fita-2)}
+.lado pre{margin:0;padding:16px;font:400 12.5px/1.7 var(--f-cod);white-space:pre-wrap;word-break:break-word;min-height:170px}
+.lado.sefaz pre{color:var(--fita-2)}
+.lado.sefaz pre b{color:var(--caneta);font-weight:500}
+.lado.api{border-color:var(--carbono)}
+.lado.api pre b{color:var(--carbono);font-weight:500}
+.lado footer{padding:12px 16px;border-top:1.5px dashed var(--picote);display:flex;align-items:center;gap:10px;font:600 14px var(--f-titulo)}
+.lado.sefaz footer{color:var(--caneta)}
+.lado.api footer{color:var(--carbono)}
+.lado footer .n{font:900 18px/1 var(--f-matriz)}
+.lado.sefaz footer .n{text-decoration:line-through 2px var(--caneta)}
+.troca{transition:opacity .22s}
+.troca.sai{opacity:0}
+
+/* Fecho */
+.fecho{padding-block:clamp(56px,8vw,110px);text-align:left;display:grid;gap:22px}
+.fecho h2{font-size:clamp(34px,5vw,64px);line-height:1;font-weight:800;max-width:16ch}
+.fecho h2 em{font-style:normal;color:var(--carbono)}
+.contato{font:400 13px/1.6 var(--f-cod);color:var(--fita-2)}
+.rodape{padding:22px 0 30px;border-top:1.5px dashed var(--picote);display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--fita-2)}
+
+.rv{transition:transform .7s var(--ease),opacity .7s var(--ease)}
+.rv.fora{transform:translateY(14px);opacity:.001}
+
+@media (max-width:620px){
+  :root{--furo:18px}
+  .form::before,.form::after{background-image:radial-gradient(circle at 50% 50%,var(--mesa) 0 3.6px,transparent 4.2px);background-size:var(--furo) 26px}
+  .saida{margin-inline:3%}
+  .bobina{padding:14px 24px 22px}
+  .bobina .ln{font-size:12px;line-height:20px}
+  .carimbo{right:16px;bottom:24px}
+  .linha{grid-template-columns:minmax(0,1fr)}
+  .linha span{text-align:left}
+  .tecla{width:62px;height:62px;font-size:16px}
+  .marca small,.so-largo{display:none}
+  .req{font-size:11px}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+
+<div class="form">
+  <header class="cab">
+    <a class="marca" href="#topo" aria-label="API Fiscal, início">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#17181c"/><path d="M10 7h9l4 4v14H10z" fill="#f2f4ee"/><path d="M19 7v4h4" fill="#cfcaf6"/><path d="M13 18l2.4 2.4L20 15.8" stroke="#3a2ed0" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span><b>API Fiscal</b><small>NF-E · NFC-E · NFS-E</small></span>
+    </a>
+    <nav class="nav" aria-label="Seções">
+      <a href="#linguagens">Seu sistema</a><a href="#erro">Erro explicado</a><a href="https://api-fiscal.digitalventura.com.br/swagger-ui.html" target="_blank" rel="noopener">Documentação</a>
+    </nav>
+    <a class="btn btn-1" href="https://wa.me/5595991765424?text=Ol%C3%A1!%20Quero%20integrar%20a%20API%20Fiscal." target="_blank" rel="noopener"><span class="so-largo">Falar no&nbsp;</span>WhatsApp</a>
+  </header>
+
+  <main id="topo">
+    <section class="heroi" aria-labelledby="h1">
+      <div>
+        <p class="olho">API fiscal para software houses, ERPs e PDVs</p>
+        <h1 id="h1">Emita <span class="nw">NF-e</span>, <span class="nw">NFC-e</span> e <span class="nw">NFS-e</span> <em>dentro do seu sistema.</em></h1>
+        <p class="sub">Seu sistema envia os dados da venda em JSON. A API valida, numera, assina, transmite à SEFAZ ou à Sefin Nacional, devolve o DANFE e guarda o XML por 5 anos. IBS/CBS da reforma já incluído.</p>
+        <div class="acoes">
+          <a class="btn btn-1" href="https://wa.me/5595991765424?text=Ol%C3%A1!%20Quero%20integrar%20a%20API%20Fiscal." target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" stroke-linejoin="round"/></svg>Falar no WhatsApp</a>
+          <a class="btn btn-2" href="https://api-fiscal.digitalventura.com.br/swagger-ui.html" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>Ver a documentação</a>
+        </div>
+        <div class="curl">
+          <code id="curlTxt">curl -X POST <b>https://api-fiscal.digitalventura.com.br/api/fiscal/nfce</b> -H "Authorization: Bearer $TOKEN" -d @nota.json</code>
+          <button type="button" id="copiar">copiar</button>
+        </div>
+        <p class="nota-pe"><i aria-hidden="true"></i>Homologação sem custo. Em produção desde setembro de 2026, pela Digital Ventura, em Boa Vista, RR.</p>
+      </div>
+
+      <div class="impressora" aria-label="Exemplo: o JSON enviado vira uma NFC-e autorizada">
+        <div class="req">
+          <div class="bar"><span><b>POST</b> /api/fiscal/nfce</span><span id="reqEstado">enviando</span></div>
+          <pre id="reqJson" aria-hidden="true"></pre>
+        </div>
+        <div class="boca" aria-hidden="true"></div>
+        <div class="saida" aria-hidden="true">
+          <div class="bobina" id="bobina">
+            <div class="ln t">DANFE NFC-e</div>
+            <div class="ln">EMITENTE 12.345.678/0001-90</div>
+            <div class="ln vazia"></div>
+            <div class="ln">1 GASOLINA COMUM  NCM 27101932</div>
+            <div class="ln">  CFOP 5405  CSOSN 500    89,90</div>
+            <div class="ln">PIX                       89,90</div>
+            <div class="ln vazia"></div>
+            <div class="ln ok">[x] VALIDADA    CSOSN x CRT 1</div>
+            <div class="ln ok">[x] NUMERADA    SERIE 2 N 18.204</div>
+            <div class="ln ok">[x] ASSINADA    A1 DO EMITENTE</div>
+            <div class="ln ok">[x] TRANSMITIDA SEFAZ RR</div>
+            <div class="carimbo" id="carimbo"><b>AUTORIZADA</b><small>XML GUARDADO POR 5 ANOS</small></div>
+          </div>
+        </div>
+        <div class="resp" id="resp"><b>201 Created</b><span>"status": "autorizada"</span><span>"danfe": "/documentos/…/pdf"</span></div>
+        <p class="ilustra">Exemplo ilustrativo; o formato exato está no OpenAPI.</p>
+      </div>
+    </section>
+
+    <hr class="picote">
+
+    <section class="prova" aria-labelledby="h-prova">
+      <div class="prova-cab rv">
+        <h2 id="h-prova">A mesma API que emite pelos ERPs da casa, todos os dias.</h2>
+        <div class="erps" aria-label="ERPs que emitem pela API"><span>Gestão DV</span><span>Gestão Auto</span><span>Gestão Safra</span><span>FoodV</span></div>
+      </div>
+      <div class="tabela-prova">
+        <div class="linha"><b>SET/2026</b><span>em produção desde</span></div>
+        <div class="linha"><b>4 ERPs</b><span>da Digital Ventura emitem por ela, inclusive NFC-e diária de varejo</span></div>
+        <div class="linha"><b>9 DIAS</b><span>antes do prazo: NT 009 da NFS-e no ar em 22/11/2026</span></div>
+        <div class="linha"><b>5 ANOS</b><span>de XML guardado sem poder apagar, como manda o CTN</span></div>
+      </div>
+    </section>
+
+    <hr class="picote">
+
+    <section class="ling" id="linguagens" aria-labelledby="h-ling">
+      <div>
+        <p class="olho">Funciona no seu sistema</p>
+        <h2 id="h-ling">Se o seu sistema faz uma chamada HTTP, ele emite nota.</h2>
+        <p class="sub">Delphi, C#, Java, PHP, Node, Python ou Go: é um POST com a nota em JSON e um token. Clique numa linguagem para ver a chamada.</p>
+        <div class="roleta" id="roleta" role="tablist" aria-label="Linguagens"></div>
+        <div class="conectado">
+          <div class="topo"><i aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="#f2f4ee" stroke-width="2"><path d="M2.5 6.2l2.3 2.2 4.7-4.8" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span id="lingNome">Delphi conectado</span><small>POST /api/fiscal/nfce</small></div>
+          <pre id="lingCod" aria-live="polite"></pre>
+        </div>
+        <p class="aviso">Exemplos de chamada direta à API. Não há biblioteca pronta por linguagem.</p>
+      </div>
+      <div class="mapa" id="mapa">
+        <canvas id="mapaCv" width="520" height="520" role="img" aria-label="Mapa do Brasil em pontos com Roraima aceso"></canvas>
+        <span class="rotulo-rr" id="rotuloRR">RORAIMA · SEFAZ RR (SVRS)<br>EMISSÃO PROVADA AO VIVO</span>
+        <p class="leg">Outro estado? Homologamos junto antes de ir para produção.</p>
+      </div>
+    </section>
+
+    <hr class="picote">
+
+    <section class="erro" id="erro" aria-labelledby="h-erro">
+      <p class="olho">Erro explicado antes da SEFAZ</p>
+      <h2 id="h-erro">O mesmo erro, dois finais.</h2>
+      <p class="sub">Seu sistema manda CFOP, CST/CSOSN, NCM e alíquotas e responde por eles. A API confere antes de numerar, recusa o que não fecha e explica o motivo. Escolha um erro comum:</p>
+      <div class="chips" role="group" aria-label="Erros comuns">
+        <button type="button" class="chip" aria-pressed="true" data-e="0">CST no Simples Nacional</button>
+        <button type="button" class="chip" aria-pressed="false" data-e="1">CEST faltando</button>
+        <button type="button" class="chip" aria-pressed="false" data-e="2">Pagamento não declarado</button>
+      </div>
+      <div class="duelo">
+        <article class="lado sefaz">
+          <header><span>Direto na SEFAZ</span><small>emissor comum</small></header>
+          <pre class="troca" id="eSefaz"></pre>
+          <footer><span class="n" id="eNum">Nº 18.204</span><span>número queimado, precisa inutilizar</span></footer>
+        </article>
+        <article class="lado api">
+          <header><span>Pela API Fiscal</span><small>recusa antes de numerar</small></header>
+          <pre class="troca" id="eApi"></pre>
+          <footer><span class="n" id="eNumApi">Nº 18.204</span><span>continua livre: corrija e reenvie com a mesma referência</span></footer>
+        </article>
+      </div>
+      <p class="ilustra" style="margin-top:12px">Exemplos ilustrativos. Os códigos exatos estão no OpenAPI.</p>
+    </section>
+
+    <hr class="picote">
+
+    <section class="fecho" aria-labelledby="h-fecho">
+      <p class="olho">A nota fiscal numa chamada de API</p>
+      <h2 id="h-fecho">Chega de manter leiaute de nota <em>dentro do seu sistema.</em></h2>
+      <div class="acoes" style="margin-top:0">
+        <a class="btn btn-1" href="https://wa.me/5595991765424?text=Ol%C3%A1!%20Quero%20integrar%20a%20API%20Fiscal." target="_blank" rel="noopener">Falar no WhatsApp</a>
+        <a class="btn btn-2" href="https://api-fiscal.digitalventura.com.br/swagger-ui.html" target="_blank" rel="noopener">Ver a documentação</a>
+      </div>
+      <p class="contato">WhatsApp +55 (95) 99176-5424 · suporte@digitalventura.com.br · @digitalventura</p>
+    </section>
+  </main>
+
+  <footer class="rodape"><span>© 2026 Digital Ventura · Boa Vista, RR</span><span>Protótipo de direção visual · 30/11/2026</span></footer>
+</div>
+
+<script>
+(() => {
+  const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+  /* ---------- Copiar o curl ---------- */
+  const btnC = document.getElementById('copiar');
+  btnC.addEventListener('click', () => {
+    const t = document.getElementById('curlTxt').textContent;
+    const ok = () => { btnC.textContent = 'copiado'; setTimeout(() => btnC.textContent = 'copiar', 1600); };
+    try { navigator.clipboard.writeText(t).then(ok, () => selecionar()); } catch (e) { selecionar(); }
+    function selecionar(){ const r = document.createRange(); r.selectNodeContents(document.getElementById('curlTxt')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  });
+
+  /* ---------- Herói: o JSON vira nota ---------- */
+  const JSON_TXT = `{
+  "referencia": "pedido-48213",
+  "emitente": "12.345.678/0001-90",
+  "itens": [{
+    "ncm": "27101932", "cfop": "5405",
+    "csosn": "500", "valor": 89.90
+  }],
+  "pagamentos": [{ "forma": "pix" }]
+}`;
+  const pinta = s => esc(s)
+    .replace(/("[^"]*")(\s*:)/g, '<span class="k">$1</span>$2')
+    .replace(/:\s*("[^"]*")/g, (m, v) => m.replace(v, '<span class="s">' + v + '</span>'))
+    .replace(/(:\s*)(\d+\.\d*)/g, '$1<span class="n">$2</span>');
+  const pre = document.getElementById('reqJson'), estado = document.getElementById('reqEstado');
+  const bob = document.getElementById('bobina'), linhas = [...bob.querySelectorAll('.ln')];
+  const carimbo = document.getElementById('carimbo'), resp = document.getElementById('resp');
+  const saida = bob.parentElement;
+  let timers = [];
+  const depois = (ms, f) => timers.push(setTimeout(f, ms));
+  function final() {
+    pre.innerHTML = pinta(JSON_TXT); estado.textContent = 'autorizada';
+    bob.style.transition = 'none'; bob.style.transform = 'translateY(0)';
+    linhas.forEach(l => l.classList.add('on')); carimbo.classList.add('on'); resp.classList.add('on');
+  }
+  function ciclo() {
+    timers.forEach(clearTimeout); timers = [];
+    pre.innerHTML = '<span class="cursor"></span>'; estado.textContent = 'digitando';
+    linhas.forEach(l => { l.style.transition = 'none'; l.classList.remove('on'); });
+    carimbo.classList.remove('on'); resp.classList.remove('on');
+    bob.style.transition = 'none'; bob.style.transform = 'translateY(-100%)';
+    void bob.offsetHeight; bob.style.transition = '';
+    let i = 0;
+    const passo = () => {
+      i = Math.min(JSON_TXT.length, i + 3);
+      pre.innerHTML = pinta(JSON_TXT.slice(0, i)) + '<span class="cursor"></span>';
+      if (i < JSON_TXT.length) depois(16, passo); else depois(250, imprimir);
+    };
+    passo();
+  }
+  function imprimir() {
+    pre.innerHTML = pinta(JSON_TXT); estado.textContent = 'validando';
+    const H = saida.clientHeight, total = bob.offsetHeight;
+    let t = 200;
+    linhas.forEach((l, k) => {
+      depois(t, () => {
+        l.style.transition = ''; l.classList.add('on');
+        const ate = l.offsetTop + l.offsetHeight + 26;
+        bob.style.transform = `translateY(${Math.min(0, ate - total)}px)`;
+        if (l.textContent.includes('NUMERADA')) estado.textContent = 'numerando';
+        if (l.textContent.includes('ASSINADA')) estado.textContent = 'assinando';
+        if (l.textContent.includes('TRANSMITIDA')) estado.textContent = 'transmitindo';
+      });
+      t += l.classList.contains('vazia') ? 120 : (l.classList.contains('ok') ? 560 : 360);
+    });
+    depois(t + 200, () => { bob.style.transform = 'translateY(0)'; });
+    depois(t + 650, () => { carimbo.classList.add('on'); estado.textContent = 'autorizada'; });
+    depois(t + 1000, () => resp.classList.add('on'));
+    depois(t + 6200, ciclo);
+  }
+  let rodando = false;
+  const heroiObs = new IntersectionObserver(es => {
+    const v = es[0].isIntersecting;
+    if (reduz) { final(); return; }
+    if (v && !rodando) { rodando = true; ciclo(); }
+    else if (!v && rodando) { rodando = false; timers.forEach(clearTimeout); timers = []; final(); }
+  }, { threshold: .25 });
+  final();
+  heroiObs.observe(document.querySelector('.impressora'));
+
+  /* ---------- Roleta de linguagens ---------- */
+  const L = [
+    ['Delphi', 'DLP', "Resp := HTTP.Post(API + '/api/fiscal/nfce',\n  Corpo, nil, [TNameValuePair.Create(\n  'Authorization', 'Bearer ' + Token)]);\nNota := Resp.ContentAsString;"],
+    ['C#', 'C#', "var resp = await http.PostAsJsonAsync(\n  \"/api/fiscal/nfce\", nota);\nvar doc = await resp.Content\n  .ReadFromJsonAsync<Documento>();"],
+    ['Java', 'JAVA', "var req = HttpRequest.newBuilder(uri(\"/api/fiscal/nfce\"))\n  .header(\"Authorization\", \"Bearer \" + token)\n  .POST(BodyPublishers.ofString(json)).build();\nvar resp = client.send(req, BodyHandlers.ofString());"],
+    ['PHP', 'PHP', "$resp = $http->post('/api/fiscal/nfce', [\n  'headers' => ['Authorization' => \"Bearer $token\"],\n  'json'    => $nota,\n]);\n$doc = json_decode($resp->getBody());"],
+    ['Node', 'NODE', "const resp = await fetch(`${API}/api/fiscal/nfce`, {\n  method: 'POST', body: JSON.stringify(nota),\n  headers: { Authorization: `Bearer ${token}` } });\nconst doc = await resp.json();"],
+    ['Python', 'PY', "resp = requests.post(f\"{API}/api/fiscal/nfce\",\n  headers={\"Authorization\": f\"Bearer {token}\"},\n  json=nota)\ndoc = resp.json()"],
+    ['Go', 'GO', "req, _ := http.NewRequest(\"POST\",\n  api+\"/api/fiscal/nfce\", corpo)\nreq.Header.Set(\"Authorization\", \"Bearer \"+token)\nresp, _ := http.DefaultClient.Do(req)"]
+  ];
+  const roleta = document.getElementById('roleta'), cod = document.getElementById('lingCod'), nome = document.getElementById('lingNome');
+  let atual = -1, livre = true;
+  const teclas = L.map(([n, s], i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tecla'; b.textContent = s; b.setAttribute('role', 'tab'); b.setAttribute('aria-label', n);
+    b.addEventListener('click', () => { livre = false; escolher(i); });
+    roleta.appendChild(b); return b;
+  });
+  function escolher(i) {
+    atual = (i + L.length) % L.length;
+    const n = L.length, meio = Math.floor(n / 2);
+    teclas.forEach((t, k) => { t.classList.toggle('meio', k === atual); t.setAttribute('aria-selected', k === atual); t.style.order = ((k - atual + meio) % n + n) % n; });
+    nome.textContent = L[atual][0] + ' conectado';
+    cod.style.opacity = 0;
+    setTimeout(() => { cod.textContent = L[atual][2]; cod.style.opacity = 1; }, reduz ? 0 : 170);
+  }
+  escolher(0);
+  let rolT = null, rolVis = false;
+  const agendaRol = () => { clearInterval(rolT); if (!reduz && rolVis && livre) rolT = setInterval(() => escolher(atual + 1), 2600); };
+  new IntersectionObserver(es => { rolVis = es[0].isIntersecting; agendaRol(); }, { threshold: .3 }).observe(roleta);
+
+  /* ---------- Mapa do Brasil em pontos ---------- */
+  const BR = [[-60.7,5.2],[-59.9,4.2],[-59.6,2.6],[-58.6,1.3],[-56.5,1.9],[-55.0,2.5],[-54.0,2.2],[-52.9,2.2],[-51.6,4.2],[-51.0,3.0],[-50.0,1.7],[-49.9,0.5],[-48.5,-0.4],[-47.9,-0.6],[-44.3,-2.5],[-41.4,-2.9],[-38.5,-3.7],[-37.2,-4.7],[-35.2,-5.4],[-34.8,-7.2],[-35.3,-9.0],[-37.0,-11.0],[-38.9,-13.0],[-39.1,-17.7],[-39.7,-19.6],[-41.0,-21.9],[-42.0,-22.9],[-44.7,-23.3],[-46.9,-24.0],[-48.5,-25.9],[-48.6,-28.4],[-50.6,-30.4],[-52.0,-32.0],[-53.4,-33.7],[-53.6,-32.4],[-55.6,-30.9],[-57.6,-30.2],[-55.7,-27.4],[-53.8,-27.1],[-54.6,-25.6],[-54.3,-24.0],[-55.4,-23.9],[-57.9,-22.1],[-58.1,-20.1],[-57.6,-18.2],[-58.4,-16.3],[-60.2,-15.1],[-60.5,-13.8],[-61.9,-13.0],[-63.5,-12.5],[-65.0,-11.9],[-65.4,-9.8],[-67.5,-10.5],[-69.5,-11.0],[-70.5,-11.0],[-70.6,-9.5],[-72.4,-10.0],[-73.0,-9.4],[-73.9,-7.3],[-73.0,-5.2],[-70.0,-4.3],[-69.4,-1.1],[-69.8,1.1],[-67.8,2.0],[-66.9,1.2],[-65.5,0.8],[-64.2,1.5],[-63.4,2.2],[-64.2,3.6],[-62.7,4.0],[-61.3,4.5]];
+  const RR = [[-60.7,5.2],[-59.9,4.2],[-59.6,2.6],[-58.9,1.3],[-59.6,0.2],[-60.2,-0.9],[-61.6,-0.6],[-62.5,0.3],[-63.4,2.2],[-64.2,3.6],[-62.7,4.0],[-61.3,4.5]];
+  const dentro = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const cv = document.getElementById('mapaCv'), cx = cv.getContext('2d');
+  const W = 520, LON0 = -75, LON1 = -33.5, LAT0 = 6.5, LAT1 = -35;
+  const esc2 = Math.min(W / (LON1 - LON0), W / (LAT0 - LAT1));
+  const offX = (W - (LON1 - LON0) * esc2) / 2;
+  const proj = (lon, lat) => [offX + (lon - LON0) * esc2, (LAT0 - lat) * esc2];
+  const STEP = 10, pontos = [];
+  for (let py = STEP / 2; py < W; py += STEP) for (let px = STEP / 2; px < W; px += STEP) {
+    const lon = LON0 + (px - offX) / esc2, lat = LAT0 - py / esc2;
+    if (dentro(lon, lat, BR)) pontos.push([px, py, dentro(lon, lat, RR)]);
+  }
+  const rr = pontos.filter(p => p[2]);
+  const cRR = rr.reduce((a, p) => [a[0] + p[0] / rr.length, a[1] + p[1] / rr.length], [0, 0]);
+  const rot = document.getElementById('rotuloRR');
+  function posRotulo() {
+    const k = cv.clientWidth / W, x = cv.offsetLeft + (cRR[0] + 22) * k;
+    rot.style.top = (cv.offsetTop + cRR[1] * k) + 'px';
+    const cabe = x + 14 + rot.offsetWidth <= rot.parentElement.clientWidth;
+    rot.style.left = (cabe ? x : cv.offsetLeft + (cRR[0] - 26) * k) + 'px';
+    rot.classList.toggle('esq', !cabe);
+  }
+  addEventListener('resize', posRotulo); posRotulo();
+  function desenha(t) {
+    cx.clearRect(0, 0, W, W);
+    const fase = reduz ? 0 : t / 900;
+    for (const [x, y, r] of pontos) {
+      if (r) {
+        const d = Math.hypot(x - cRR[0], y - cRR[1]);
+        const a = .75 + .25 * Math.sin(fase - d / 9);
+        cx.fillStyle = `rgba(58,46,208,${a.toFixed(3)})`; cx.fillRect(x - 3.4, y - 3.4, 6.8, 6.8);
+      } else { cx.fillStyle = 'rgba(23,24,28,.16)'; cx.fillRect(x - 2.2, y - 2.2, 4.4, 4.4); }
+    }
+  }
+  let mapaVis = false;
+  function loop(t) { if (!mapaVis) return; desenha(t); requestAnimationFrame(loop); }
+  desenha(0);
+  new IntersectionObserver(es => { const v = es[0].isIntersecting; if (v && !mapaVis && !reduz) { mapaVis = true; requestAnimationFrame(loop); } else if (!v) mapaVis = false; posRotulo(); }).observe(cv);
+
+  /* ---------- Erro antes da SEFAZ ---------- */
+  const E = [
+    { s: 'cStat <b>590</b>\nxMotivo <b>"Rejeição: Informado CST para\n  emissor do Simples Nacional (CRT=1)"</b>\n\nO caixa vê "rejeitada" e liga para o suporte.',
+      a: '<b>422</b> Unprocessable Entity\n{ "code": "cst-incompativel-com-regime",\n  "detail": "CST 00 não vale para emitente\n    do Simples Nacional (CRT 1).\n    Use um CSOSN, como 102 ou 500." }' },
+    { s: 'cStat <b>rejeitada</b>\nxMotivo <b>"Rejeição: CEST não informado\n  para item com ST"</b>\n\nO número já foi usado na tentativa.',
+      a: '<b>422</b> Unprocessable Entity\n{ "code": "cest-obrigatorio",\n  "detail": "O item 1 (NCM 27101932) tem\n    substituição tributária e precisa\n    do CEST. Informe o CEST do produto." }' },
+    { s: 'cStat <b>rejeitada</b>\nxMotivo <b>"Rejeição: Total dos pagamentos\n  difere do total da nota"</b>\n\nVenda parada no caixa até alguém achar o erro.',
+      a: '<b>422</b> Unprocessable Entity\n{ "code": "pagamento-nao-declarado",\n  "detail": "A soma dos pagamentos (0,00) não\n    fecha com o total da nota (89,90).\n    Declare a forma de pagamento." }' }
+  ];
+  const eS = document.getElementById('eSefaz'), eA = document.getElementById('eApi'), eN = document.getElementById('eNum');
+  const nums = ['Nº 18.204', 'Nº 18.205', 'Nº 18.206'];
+  function mostraErro(i, animar) {
+    const troca = () => { eS.innerHTML = E[i].s; eA.innerHTML = E[i].a; eN.textContent = nums[i]; document.getElementById('eNumApi').textContent = nums[0]; eS.classList.remove('sai'); eA.classList.remove('sai'); };
+    if (!animar || reduz) return troca();
+    eS.classList.add('sai'); eA.classList.add('sai'); setTimeout(troca, 220);
+  }
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(o => o.setAttribute('aria-pressed', o === c));
+    mostraErro(+c.dataset.e, true);
+  }));
+  mostraErro(0, false);
+
+  /* ---------- Revelação curta ao rolar ---------- */
+  if (!reduz) {
+    const rv = [...document.querySelectorAll('.rv, .linha, .lado')];
+    const o = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.remove('fora'); o.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    rv.forEach((el, k) => { const r = el.getBoundingClientRect(); if (r.top > innerHeight) { el.classList.add('rv', 'fora'); el.style.transitionDelay = (k % 4) * 60 + 'ms'; o.observe(el); } });
+  }
+})();
+</script>
+
+</body>
+</html>
