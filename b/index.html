@@ -32,8 +32,8 @@
   --mola:linear(0,.006,.025 2.8%,.101 6.1%,.539 18.9%,.721 25.3%,.849 31.5%,.937 38.1%,.968 41.8%,.991 45.7%,1.006 50.1%,1.015 55%,1.017 63.9%,1.001 85.9%,1);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--branco);color:var(--tinta);font:17px/1.6 var(--f-texto)}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{margin:0;overflow-x:clip;background:var(--branco);color:var(--tinta);font:17px/1.6 var(--f-texto)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--branco)}
 ::selection{background:var(--amarelo)}
 a{color:inherit}
@@ -126,11 +126,11 @@ p{margin:0}
 .seg small{font:400 11px/1.2 var(--f-cod);letter-spacing:.06em;text-transform:uppercase;color:var(--cinza);padding-left:4px;transition:color .3s}
 .seg.on small{color:var(--tinta)}
 .seg:focus-visible .d{outline:2px solid var(--tinta)}
-.barras-caixa{position:relative;margin-top:18px}
+.barras-caixa{position:relative;margin-top:18px;overflow:hidden;padding-block:6px}
 .barras{display:block;width:100%;height:56px}
 .barras rect{transform-box:fill-box;transform-origin:50% 100%;transition:transform .5s var(--ease)}
 .barras.baixa rect{transform:scaleY(0)}
-.leitor{position:absolute;top:-6px;bottom:-6px;left:0;width:14%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--amarelo) 85%,transparent) 45% 55%,transparent);mix-blend-mode:multiply;opacity:0;pointer-events:none}
+.leitor{position:absolute;top:0;bottom:0;left:0;width:14%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--amarelo) 85%,transparent) 45% 55%,transparent);mix-blend-mode:multiply;opacity:0;pointer-events:none}
 .leitor.passa{animation:passa 1.5s var(--ease-io) forwards}
 @keyframes passa{0%{opacity:1;transform:translateX(-100%)}85%{opacity:1}100%{opacity:0;transform:translateX(720%)}}
 .explica{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(18px,4vw,64px);margin-top:clamp(24px,3vw,40px);align-items:start;min-height:150px}

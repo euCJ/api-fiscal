@@ -34,7 +34,7 @@
   --furo:30px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;overflow-x:clip}
 body{margin:0;background:var(--papel);color:var(--fita);font:16px/1.6 var(--f-texto)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--papel)}
 ::selection{background:var(--carbono);color:var(--papel)}
